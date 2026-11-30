@@ -130,6 +130,13 @@ export interface PortSource {
   choose(tunnel: Tunnel, port: number): Promise<void>;
 }
 
+/** Where the window asks for the decks folder to be opened: the Go side, or the
+ * development sample. */
+export interface FolderSource {
+  /** Opens the decks folder in the system's file manager. */
+  open(): Promise<void>;
+}
+
 export type IdentityState =
   "valid" | "expired" | "needs-mfa" | "needs-sign-in" | "error";
 

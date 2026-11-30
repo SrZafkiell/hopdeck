@@ -431,3 +431,55 @@ func TestCheckPort(t *testing.T) {
 		t.Fatalf("an unknown tunnel: %+v", unknown)
 	}
 }
+
+func TestOpenDecksFolder(t *testing.T) {
+	f := newFixture(t)
+	var opened []string
+	f.service.openFolder = func(path string) error {
+		opened = append(opened, path)
+		return nil
+	}
+	// A folder deleted while the app runs is created again before it is opened.
+	if err := os.RemoveAll(f.service.folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.service.OpenDecksFolder(); err != nil {
+		t.Fatal(err)
+	}
+	if len(opened) != 1 || opened[0] != f.service.folder {
+		t.Fatalf("opened %q, want only the decks folder %q", opened, f.service.folder)
+	}
+	info, err := os.Stat(f.service.folder)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("the decks folder was not created: %v", err)
+	}
+}
+
+func TestOpenDecksFolderSaysWhyNot(t *testing.T) {
+	f := newFixture(t)
+	f.service.openFolder = func(string) error { return errors.New("no file manager") }
+	err := f.service.OpenDecksFolder()
+	if err == nil || err.Error() != "the decks folder cannot be opened: no file manager" {
+		t.Fatalf("error: %v", err)
+	}
+
+	// A file where the folder should be: it cannot be created, and nothing is opened.
+	opened := false
+	f.service.openFolder = func(string) error {
+		opened = true
+		return nil
+	}
+	f.service.folder = f.deckPath
+	err = f.service.OpenDecksFolder()
+	want := "the decks folder cannot be created: a file of the same name is in its place; move or rename that file"
+	if err == nil || err.Error() != want || opened {
+		t.Fatalf("error %v, opened %v", err, opened)
+	}
+
+	// Below a file, the folder cannot be created either; the system's message is kept.
+	f.service.folder = filepath.Join(f.deckPath, "decks")
+	err = f.service.OpenDecksFolder()
+	if err == nil || !strings.HasPrefix(err.Error(), "the decks folder cannot be created: ") || opened {
+		t.Fatalf("error %v, opened %v", err, opened)
+	}
+}

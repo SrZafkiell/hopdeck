@@ -147,6 +147,15 @@ button.primary:hover {
   border-color: var(--violet-soft);
 }
 
+/* a button whose call is still running */
+button:disabled,
+button:disabled:hover {
+  color: var(--dim);
+  background: transparent;
+  border-color: var(--line);
+  cursor: progress;
+}
+
 select,
 input {
   font: inherit;
@@ -318,9 +327,31 @@ input:focus-visible {
 
 /* ---------- tunnel list ---------- */
 
+/* The heading stays on top and the actions at the bottom; only the rows scroll. */
 .list-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--surface);
   border-right: 1px solid var(--line);
+}
+
+.list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.list-foot {
+  flex: none;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.list-foot .actions {
+  margin-top: 0;
 }
 
 .pane-head {
@@ -761,6 +792,18 @@ input:focus-visible {
 
 .empty-state .empty-error {
   color: var(--bad);
+}
+
+.empty-state .deck-actions {
+  margin-top: 18px;
+}
+
+/* ---------- deck actions ---------- */
+
+.deck-actions .deck-error {
+  margin: 6px 0 0;
+  color: var(--bad);
+  font-size: 12px;
 }
 
 /* ---------- status bar ---------- */

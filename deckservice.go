@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -143,6 +144,9 @@ type DeckServiceOptions struct {
 	// Check asks AWS who a profile's credentials belong to. When nil, the AWS SDK does,
 	// with the profile from ProfileFiles; tests set a fake.
 	Check func(ctx context.Context, profile, region string) identity.Result
+	// OpenFolder opens a folder in the system's file manager. When nil, Wails does; tests
+	// set a fake.
+	OpenFolder func(path string) error
 }
 
 // DeckService watches the decks folder, keeps the profile chosen for each deck file, and
@@ -155,6 +159,7 @@ type DeckService struct {
 	store        *settings.Store
 	profileFiles profiles.Files
 	check        func(ctx context.Context, profile, region string) identity.Result
+	openFolder   func(path string) error
 	// emit sends a new snapshot to the window; main sets it once the app exists.
 	emit func(Snapshot)
 
@@ -180,12 +185,17 @@ func NewDeckService(options DeckServiceOptions) *DeckService {
 	if check == nil {
 		check = sdkCheck(options.ProfileFiles)
 	}
+	openFolder := options.OpenFolder
+	if openFolder == nil {
+		openFolder = openInFileManager
+	}
 	return &DeckService{
 		folder:       options.Folder,
 		notice:       options.Notice,
 		store:        options.Store,
 		profileFiles: options.ProfileFiles,
 		check:        check,
+		openFolder:   openFolder,
 		settings:     current,
 		snapshot:     Snapshot{Folder: options.Folder, Decks: []DeckFile{}, Notice: options.Notice},
 	}
@@ -347,6 +357,33 @@ func (s *DeckService) CheckPort(deckFile, tunnelName string) PortView {
 		return PortView{Port: port, Reason: err.Error(), Suggestion: ports.Suggest(port, avoid)}
 	}
 	return PortView{Port: port, Free: true}
+}
+
+// OpenDecksFolder opens the decks folder in the system's file manager, creating it first
+// when it is missing. It takes no path from the window, so the window can open this one
+// folder and nothing else.
+func (s *DeckService) OpenDecksFolder() error {
+	// The system's own message for this case does not name the cause.
+	if info, err := os.Stat(s.folder); err == nil && !info.IsDir() {
+		return errors.New("the decks folder cannot be created: a file of the same name is in its place; move or rename that file")
+	}
+	if err := os.MkdirAll(s.folder, 0o700); err != nil {
+		return fmt.Errorf("the decks folder cannot be created: %w", err)
+	}
+	if err := s.openFolder(s.folder); err != nil {
+		return fmt.Errorf("the decks folder cannot be opened: %w", err)
+	}
+	return nil
+}
+
+// openInFileManager opens a folder in the system's file manager through Wails, which
+// starts Explorer on Windows and the desktop's file manager on Linux.
+func openInFileManager(path string) error {
+	app := application.Get()
+	if app == nil {
+		return errors.New("the application is not running")
+	}
+	return app.Env.OpenFileManager(path, false)
 }
 
 // tunnelOf finds a tunnel of a loaded deck file. The caller holds s.mu.

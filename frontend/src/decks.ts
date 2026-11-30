@@ -4,6 +4,7 @@ import type * as models from "../bindings/github.com/SrZafkiell/hopdeck/models";
 import {
   kindLabels,
   stateLabels,
+  type FolderSource,
   type IdentityState,
   type PortSource,
   type ProfileKind,
@@ -90,6 +91,14 @@ export const goPorts: PortSource = {
   },
   async choose(tunnel, port) {
     await DeckService.ChoosePort(tunnel.deckFile, tunnel.name, port);
+  },
+};
+
+// goFolder asks the Go side to open the decks folder in the system's file manager. The
+// call names no folder: the Go side opens its own and nothing else.
+export const goFolder: FolderSource = {
+  async open() {
+    await DeckService.OpenDecksFolder();
   },
 };
 
