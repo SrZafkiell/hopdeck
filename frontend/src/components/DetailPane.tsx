@@ -1,9 +1,9 @@
 import { Fragment } from "react";
+import { describeProblem } from "../text";
 import {
   stateLabels,
   type DeckFile,
   type PortSource,
-  type Problem,
   type ProfileSource,
   type Row,
   type Tunnel,
@@ -175,12 +175,4 @@ function BrokenDeck({ deck }: { deck: DeckFile }) {
       </ul>
     </article>
   );
-}
-
-function describeProblem(problem: Problem): string {
-  const where = [problem.line > 0 ? `Line ${problem.line}` : "", problem.field]
-    .filter(Boolean)
-    .join(", ");
-  const text = problem.text.charAt(0).toUpperCase() + problem.text.slice(1);
-  return where ? `${where}: ${problem.text}` : text;
 }
