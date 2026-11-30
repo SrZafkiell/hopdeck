@@ -56,6 +56,10 @@ export function TunnelList({ rows, selectedId, onSelect }: TunnelListProps) {
         >
           {row.kind === "tunnel" ? (
             <>
+              <span
+                className={`led state-${row.tunnel.state}`}
+                aria-hidden="true"
+              />
               <span className="tunnel-name">{row.tunnel.name}</span>
               <span className="tunnel-deck">{row.tunnel.deck}</span>
               <span className={`tunnel-state state-${row.tunnel.state}`}>
@@ -64,6 +68,7 @@ export function TunnelList({ rows, selectedId, onSelect }: TunnelListProps) {
             </>
           ) : (
             <>
+              <span className="led state-failed" aria-hidden="true" />
               <span className="tunnel-name">{row.deck.file}</span>
               <span className="tunnel-deck">Deck file</span>
               <span className="tunnel-state state-failed">Cannot be read</span>

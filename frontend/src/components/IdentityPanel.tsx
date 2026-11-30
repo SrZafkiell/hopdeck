@@ -50,7 +50,14 @@ export function IdentityPanel({ profile, region, source }: IdentityPanelProps) {
   }, [source, profile, region, round]);
 
   if (result === null) {
-    return <span className="identity-note">Checking with AWS</span>;
+    return (
+      <div className="identity">
+        <p className="identity-note">
+          <span className="led tone-busy" aria-hidden="true" />
+          Checking with AWS
+        </p>
+      </div>
+    );
   }
 
   const account = showAccount ? result.account : maskAccount(result.account);
@@ -60,7 +67,10 @@ export function IdentityPanel({ profile, region, source }: IdentityPanelProps) {
 
   return (
     <div className={`identity identity-${result.state}`}>
-      <p className="identity-state">{stateTitles[result.state]}</p>
+      <p className="identity-state">
+        <span className="led" aria-hidden="true" />
+        {stateTitles[result.state]}
+      </p>
       {result.state === "valid" ? (
         <p className="identity-who">
           Account <code>{account}</code> as <code>{caller}</code>
@@ -68,7 +78,7 @@ export function IdentityPanel({ profile, region, source }: IdentityPanelProps) {
       ) : (
         <p className="identity-who">{result.reason}</p>
       )}
-      <div className="identity-actions">
+      <div className="actions">
         <button type="button" onClick={() => setRound((value) => value + 1)}>
           Check again
         </button>
