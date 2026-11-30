@@ -1,4 +1,5 @@
 import {
+  isRunning,
   maxLocalPort,
   minLocalPort,
   type DeckFile,
@@ -10,6 +11,8 @@ import {
   type ProfileSource,
   type Snapshot,
   type Tunnel,
+  type TunnelSource,
+  type TunnelState,
 } from "./types";
 
 // A made-up decks folder for development previews: open the dev server with ?sample in
@@ -312,6 +315,92 @@ export function sampleImport(
     onDrop() {
       return () => {};
     },
+  };
+}
+
+// A tunnel source for the sample. Connect walks a tunnel through checking and starting to
+// connected in about a second, with the Go side's reasons; a tunnel without a profile, or
+// on the sample's busy port 15432, fails at the check instead. Nothing listens anywhere,
+// and copying is left to the real window.
+export function sampleTunnels(
+  apply: (change: (snapshot: Snapshot) => Snapshot) => void,
+): TunnelSource {
+  const timers = new Map<string, number[]>();
+  const set = (id: string, state: TunnelState, reason: string) =>
+    apply((snapshot) => ({
+      ...snapshot,
+      decks: snapshot.decks.map((deck) => ({
+        ...deck,
+        tunnels: deck.tunnels.map((each) =>
+          each.id === id ? { ...each, state, reason } : each,
+        ),
+      })),
+    }));
+  const later = (id: string, delay: number, step: () => void) => {
+    timers.set(id, [...(timers.get(id) ?? []), window.setTimeout(step, delay)]);
+  };
+  const stop = (id: string) => {
+    for (const handle of timers.get(id) ?? []) {
+      window.clearTimeout(handle);
+    }
+    timers.delete(id);
+  };
+  return {
+    async connect(tunnel) {
+      if (isRunning(tunnel.state)) {
+        throw new Error(`the tunnel ${tunnel.name} is already ${tunnel.state}`);
+      }
+      stop(tunnel.id);
+      set(
+        tunnel.id,
+        "checking",
+        "Checking the local port and the AWS credentials.",
+      );
+      later(tunnel.id, 450, () => {
+        if (!tunnel.profile) {
+          set(
+            tunnel.id,
+            "failed",
+            "No AWS profile is chosen for this deck file yet.",
+          );
+          return;
+        }
+        if (tunnel.localPort === 15432) {
+          set(
+            tunnel.id,
+            "failed",
+            "Port 15432 on this computer is already in use by another program. Pick another port for this tunnel, or close that program.",
+          );
+          return;
+        }
+        set(
+          tunnel.id,
+          "starting",
+          "Opening a Session Manager session through the jump host.",
+        );
+        later(tunnel.id, 650, () =>
+          set(
+            tunnel.id,
+            "connected",
+            "Traffic to the local address goes through the jump host.",
+          ),
+        );
+      });
+    },
+    async disconnect(tunnel) {
+      if (!isRunning(tunnel.state)) {
+        throw new Error(`the tunnel ${tunnel.name} is not running`);
+      }
+      stop(tunnel.id);
+      set(
+        tunnel.id,
+        "idle",
+        tunnel.state === "connected"
+          ? "Disconnected. Connect to open it again."
+          : "Stopped before the session opened.",
+      );
+    },
+    async copy() {},
   };
 }
 

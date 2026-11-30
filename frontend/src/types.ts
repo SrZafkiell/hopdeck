@@ -179,6 +179,25 @@ export interface ImportSource {
   onDrop(handler: (preview: ImportPreview) => void): () => void;
 }
 
+/** Where the window asks for a tunnel to connect or disconnect: the Go side, or the
+ * development sample. The tunnel's state then comes back in the snapshots. */
+export interface TunnelSource {
+  connect(tunnel: Tunnel): Promise<void>;
+  disconnect(tunnel: Tunnel): Promise<void>;
+  /** Puts text on the system clipboard. */
+  copy(text: string): Promise<void>;
+}
+
+/** The states in which a tunnel holds, or is getting, a session. */
+export function isRunning(state: TunnelState): boolean {
+  return (
+    state === "checking" ||
+    state === "starting" ||
+    state === "connected" ||
+    state === "reconnecting"
+  );
+}
+
 /** Where the window asks for the decks folder to be opened: the Go side, or the
  * development sample. */
 export interface FolderSource {

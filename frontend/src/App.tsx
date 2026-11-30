@@ -5,13 +5,21 @@ import { EmptyState } from "./components/EmptyState";
 import { ImportDialog } from "./components/ImportDialog";
 import { StatusBar } from "./components/StatusBar";
 import { TunnelList } from "./components/TunnelList";
-import { goFolder, goImport, goPorts, goProfiles, watchDecks } from "./decks";
+import {
+  goFolder,
+  goImport,
+  goPorts,
+  goProfiles,
+  goTunnels,
+  watchDecks,
+} from "./decks";
 import {
   sampleFolder,
   sampleImport,
   samplePorts,
   sampleProfiles,
   sampleSnapshot,
+  sampleTunnels,
 } from "./sample";
 import {
   emptySnapshot,
@@ -22,6 +30,7 @@ import {
   type PortSource,
   type ProfileSource,
   type Snapshot,
+  type TunnelSource,
 } from "./types";
 
 // In development, ?sample in the address shows a made-up decks folder instead of the
@@ -49,6 +58,10 @@ function App() {
   );
   const imports = useMemo<ImportSource>(
     () => (usingSample ? sampleImport(setSnapshot) : goImport),
+    [],
+  );
+  const tunnels = useMemo<TunnelSource>(
+    () => (usingSample ? sampleTunnels(setSnapshot) : goTunnels),
     [],
   );
   const folder: FolderSource = usingSample ? sampleFolder : goFolder;
@@ -147,7 +160,12 @@ function App() {
               onPreview={setPreview}
             />
           ) : (
-            <DetailPane row={selected} profiles={profiles} ports={ports} />
+            <DetailPane
+              row={selected}
+              profiles={profiles}
+              ports={ports}
+              tunnels={tunnels}
+            />
           )}
         </main>
       </div>
