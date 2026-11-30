@@ -8,6 +8,7 @@ import (
 	"github.com/SrZafkiell/hopdeck/internal/profiles"
 	"github.com/SrZafkiell/hopdeck/internal/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // The built front end is embedded, so the executable needs no files next to it.
@@ -59,13 +60,16 @@ func main() {
 		app.Event.Emit(eventDecks, snapshot)
 	}
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Hopdeck",
 		Width:     1000,
 		Height:    640,
 		MinWidth:  760,
 		MinHeight: 480,
 		URL:       "/",
+		// A deck file dropped on the window is previewed for import; the page marks the
+		// area that takes a drop with data-file-drop-target.
+		EnableFileDrop: true,
 		// The window's own colors come from the palette of frontend/src/styles.css, so
 		// it never flashes white while the page loads and the title bar matches it.
 		BackgroundColour: application.NewRGB(0x07, 0x06, 0x0c),
@@ -84,6 +88,9 @@ func main() {
 				},
 			},
 		},
+	})
+	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		app.Event.Emit(eventImportPreview, decks.previewDropped(event.Context().DroppedFiles()))
 	})
 
 	if err := app.Run(); err != nil {
