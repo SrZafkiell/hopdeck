@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
+import { DeckActions } from "./components/DeckActions";
 import { DetailPane } from "./components/DetailPane";
 import { EmptyState } from "./components/EmptyState";
 import { StatusBar } from "./components/StatusBar";
 import { TunnelList } from "./components/TunnelList";
-import { goPorts, goProfiles, watchDecks } from "./decks";
-import { samplePorts, sampleProfiles, sampleSnapshot } from "./sample";
+import { goFolder, goPorts, goProfiles, watchDecks } from "./decks";
+import {
+  sampleFolder,
+  samplePorts,
+  sampleProfiles,
+  sampleSnapshot,
+} from "./sample";
 import {
   emptySnapshot,
   rowsOf,
+  type FolderSource,
   type PortSource,
   type ProfileSource,
   type Snapshot,
@@ -33,6 +40,7 @@ function App() {
     () => (usingSample ? samplePorts(setSnapshot) : goPorts),
     [],
   );
+  const folder: FolderSource = usingSample ? sampleFolder : goFolder;
 
   useEffect(() => {
     if (usingSample) {
@@ -63,15 +71,30 @@ function App() {
             <span className="rule" />
             <span className="meta">{tunnelCount}</span>
           </div>
-          <TunnelList
-            rows={rows}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
+          <div className="list-scroll">
+            <TunnelList
+              rows={rows}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          </div>
+          {rows.length > 0 && (
+            <div className="list-foot">
+              <DeckActions
+                folder={snapshot.folder}
+                folderSource={folder}
+                compact
+              />
+            </div>
+          )}
         </nav>
         <main className="pane detail-pane">
           {rows.length === 0 ? (
-            <EmptyState folder={snapshot.folder} error={snapshot.error} />
+            <EmptyState
+              folder={snapshot.folder}
+              error={snapshot.error}
+              folderSource={folder}
+            />
           ) : (
             <DetailPane row={selected} profiles={profiles} ports={ports} />
           )}

@@ -1,6 +1,7 @@
 import {
   maxLocalPort,
   minLocalPort,
+  type FolderSource,
   type PortSource,
   type ProfileOption,
   type ProfileSource,
@@ -167,6 +168,14 @@ export function sampleProfiles(
     },
   };
 }
+
+// A folder source for the sample: the dev server has no file manager to open, so the
+// sample takes the time a file manager takes to start, and nothing more.
+export const sampleFolder: FolderSource = {
+  async open() {
+    await new Promise((done) => setTimeout(done, 400));
+  },
+};
 
 // A port source for the sample. On the made-up computer, port 15432 is busy with 15433
 // suggested, the ports 49152 to 49251 are kept by the system, and every other port is

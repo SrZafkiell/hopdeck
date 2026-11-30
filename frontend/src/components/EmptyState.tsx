@@ -1,13 +1,17 @@
+import type { FolderSource } from "../types";
+import { DeckActions } from "./DeckActions";
+
 interface EmptyStateProps {
   /** The decks folder; empty when it is not known, as on the plain dev server. */
   folder: string;
   /** Why the decks folder cannot be read; empty when it can. */
   error: string;
+  folderSource: FolderSource;
 }
 
 // Shown while no deck file is in the decks folder: what a deck file is and how to add
-// one, in two sentences, then where the folder is.
-export function EmptyState({ folder, error }: EmptyStateProps) {
+// one, in two sentences, then where the folder is, with a button that opens it.
+export function EmptyState({ folder, error, folderSource }: EmptyStateProps) {
   return (
     <div className="empty-state">
       <p className="empty-prompt" aria-hidden="true">
@@ -28,6 +32,7 @@ export function EmptyState({ folder, error }: EmptyStateProps) {
       {error && (
         <p className="empty-error">The decks folder cannot be read: {error}</p>
       )}
+      <DeckActions folder={folder} folderSource={folderSource} />
     </div>
   );
 }
