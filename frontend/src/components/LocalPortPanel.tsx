@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { messageOf } from "../text";
 import {
+  isRunning,
   maxLocalPort,
   minLocalPort,
   type PortCheck,
@@ -17,16 +18,21 @@ interface LocalPortPanelProps {
 // port is checked when the panel opens, when the port changes and on demand; a port that
 // cannot be used is named with the reason, and a free one is offered. A port picked here
 // holds for this computer only: Hopdeck keeps it in its settings, never in the deck file.
+// While the tunnel runs, the port is its own: nothing is checked and it cannot change.
 export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
   const [check, setCheck] = useState<PortCheck | null>(null);
   const [round, setRound] = useState(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const running = isRunning(tunnel.state);
 
   useEffect(() => {
-    let active = true;
     setCheck(null);
+    if (running) {
+      return;
+    }
+    let active = true;
     source
       .check(tunnel)
       .then((answer) => {
@@ -48,7 +54,7 @@ export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
       active = false;
     };
     // The check depends on where the tunnel listens, not on the snapshot it came in.
-  }, [source, tunnel.deckFile, tunnel.name, tunnel.localPort, round]);
+  }, [source, tunnel.deckFile, tunnel.name, tunnel.localPort, running, round]);
 
   function choose(port: number) {
     setError("");
@@ -75,8 +81,12 @@ export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
   }
 
   const pickedHere = tunnel.localPort !== tunnel.deckPort;
-  const status =
-    check === null
+  const status = running
+    ? {
+        tone: tunnel.state === "connected" ? "tone-ok" : "tone-busy",
+        text: `Port ${tunnel.localPort} on this computer is reserved for this tunnel.`,
+      }
+    : check === null
       ? { tone: "tone-busy", text: "Checking the port" }
       : check.free
         ? {
@@ -97,7 +107,7 @@ export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
           {`Picked for this computer. The deck file says ${tunnel.deckPort}.`}
         </p>
       )}
-      {editing ? (
+      {running ? null : editing ? (
         // noValidate: the panel says what is wrong with a port itself, in the same words
         // as the rest of the window, instead of the browser's own bubble.
         <form className="port-form" onSubmit={save} noValidate>

@@ -456,6 +456,32 @@ input:focus-visible {
   gap: 16px;
 }
 
+/* The state and the tunnel's one button, side by side on the right. */
+.detail-side {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tunnel-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.tunnel-action button {
+  min-width: 104px;
+}
+
+.tunnel-error {
+  max-width: 28ch;
+  margin: 6px 0 0;
+  color: var(--bad);
+  font-size: 12px;
+  text-align: right;
+}
+
 .detail-title,
 .empty-state h2 {
   margin: 0;
@@ -588,6 +614,29 @@ input:focus-visible {
 
 .hop:first-child .hop-value {
   color: var(--violet-soft);
+}
+
+/* The local address and its copy button on one line, wrapping when narrow. */
+.hop-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+}
+
+.hop-address .hop-value {
+  margin-top: 0;
+}
+
+.route.state-connected .hop:first-child .hop-value {
+  color: var(--ok);
+}
+
+button.copy {
+  padding: 1px 7px;
+  font-size: 11px;
+  color: var(--muted);
 }
 
 /* A narrow pane stacks the route, with the links running down. */

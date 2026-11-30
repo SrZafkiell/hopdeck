@@ -1,5 +1,5 @@
-import { Fragment } from "react";
-import { describeProblem } from "../text";
+import { Fragment, useEffect, useState } from "react";
+import { describeProblem, messageOf } from "../text";
 import {
   stateLabels,
   type DeckFile,
@@ -7,6 +7,7 @@ import {
   type ProfileSource,
   type Row,
   type Tunnel,
+  type TunnelSource,
   type TunnelState,
 } from "../types";
 import { CommandHead } from "./CommandHead";
@@ -18,10 +19,11 @@ interface DetailPaneProps {
   row: Row | null;
   profiles: ProfileSource;
   ports: PortSource;
+  tunnels: TunnelSource;
 }
 
 // The selected row in detail: where a tunnel goes, or why a deck file cannot be read.
-export function DetailPane({ row, profiles, ports }: DetailPaneProps) {
+export function DetailPane({ row, profiles, ports, tunnels }: DetailPaneProps) {
   if (row === null) {
     return (
       <p className="detail-hint">
@@ -35,25 +37,28 @@ export function DetailPane({ row, profiles, ports }: DetailPaneProps) {
       deck={row.deck}
       profiles={profiles}
       ports={ports}
+      tunnels={tunnels}
     />
   ) : (
     <BrokenDeck deck={row.deck} />
   );
 }
 
-// Where a tunnel goes and what it needs: the state and its reason on top, the route from
-// this computer to the remote end, then the local port and the AWS sign-in of its deck
-// file.
+// Where a tunnel goes and what it needs: the state, its one button and its reason on
+// top, the route from this computer to the remote end, then the local port and the AWS
+// sign-in of its deck file.
 function TunnelDetail({
   tunnel,
   deck,
   profiles,
   ports,
+  tunnels,
 }: {
   tunnel: Tunnel;
   deck: DeckFile;
   profiles: ProfileSource;
   ports: PortSource;
+  tunnels: TunnelSource;
 }) {
   return (
     <article className="detail" aria-labelledby="detail-title">
@@ -66,7 +71,10 @@ function TunnelDetail({
             From the deck <code>{tunnel.deck}</code>
           </p>
         </div>
-        <StateBadge state={tunnel.state} label={stateLabels[tunnel.state]} />
+        <div className="detail-side">
+          <StateBadge state={tunnel.state} label={stateLabels[tunnel.state]} />
+          <TunnelButton key={tunnel.id} tunnel={tunnel} source={tunnels} />
+        </div>
       </header>
       {tunnel.reason && (
         <p
@@ -75,7 +83,7 @@ function TunnelDetail({
           {tunnel.reason}
         </p>
       )}
-      <Route tunnel={tunnel} />
+      <Route tunnel={tunnel} source={tunnels} />
       <section className="detail-section" aria-labelledby="port-head">
         <CommandHead id="port-head" text="local port" />
         <LocalPortPanel key={tunnel.id} tunnel={tunnel} source={ports} />
@@ -95,18 +103,105 @@ function TunnelDetail({
   );
 }
 
-// The way a tunnel goes, hop by hop: the local address on this computer, the jump host
-// and, for a tunnel to another host, that host. The nodes and the links between them
-// take the color of the tunnel's state.
-function Route({ tunnel }: { tunnel: Tunnel }) {
+// The one button of a tunnel, which follows its state: Connect when nothing runs or after
+// a failure, Cancel while it checks, starts or reconnects, Disconnect once it is
+// connected. The state itself comes back in the snapshots; the button only waits for
+// its call, and a refused call says why under it.
+function TunnelButton({
+  tunnel,
+  source,
+}: {
+  tunnel: Tunnel;
+  source: TunnelSource;
+}) {
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState("");
+  const connects = tunnel.state === "idle" || tunnel.state === "failed";
+  const label = connects
+    ? "Connect"
+    : tunnel.state === "connected"
+      ? "Disconnect"
+      : "Cancel";
+
+  function press() {
+    setError("");
+    setWaiting(true);
+    (connects ? source.connect(tunnel) : source.disconnect(tunnel))
+      .catch((reason: unknown) => setError(messageOf(reason)))
+      .finally(() => setWaiting(false));
+  }
+
+  return (
+    <div className="tunnel-action">
+      <button
+        type="button"
+        className={connects ? "primary" : undefined}
+        onClick={press}
+        disabled={waiting}
+      >
+        {label}
+      </button>
+      {error && (
+        <p className="tunnel-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// A button that copies text to the clipboard and says so for a moment.
+function CopyButton({ text, source }: { text: string; source: TunnelSource }) {
+  const [shown, setShown] = useState<"copy" | "copied" | "failed">("copy");
+
+  useEffect(() => {
+    if (shown === "copy") {
+      return;
+    }
+    const handle = window.setTimeout(() => setShown("copy"), 1500);
+    return () => window.clearTimeout(handle);
+  }, [shown]);
+
+  function copy() {
+    source
+      .copy(text)
+      .then(() => setShown("copied"))
+      .catch(() => setShown("failed"));
+  }
+
+  return (
+    <button
+      type="button"
+      className="copy"
+      onClick={copy}
+      // The name follows what the button shows, so a screen reader hears "Copied" too.
+      aria-label={shown === "copy" ? `Copy ${text}` : undefined}
+    >
+      {shown === "copied"
+        ? "Copied"
+        : shown === "failed"
+          ? "Copy failed"
+          : "Copy"}
+    </button>
+  );
+}
+
+// The way a tunnel goes, hop by hop: the local address on this computer, with a copy
+// button, the jump host and, for a tunnel to another host, that host. The nodes and the
+// links between them take the color of the tunnel's state.
+function Route({ tunnel, source }: { tunnel: Tunnel; source: TunnelSource }) {
   const jumpLabel = tunnel.remoteHost
     ? `jump host, ${tunnel.region}`
     : `jump host, ${tunnel.region}, port ${tunnel.remotePort}`;
+  const address = `127.0.0.1:${tunnel.localPort}`;
   return (
     <ol className={`route state-${tunnel.state}`} aria-label="Route">
       <li className="hop">
         <span className="hop-label">this computer</span>
-        <code className="hop-value">127.0.0.1:{tunnel.localPort}</code>
+        <span className="hop-address">
+          <code className="hop-value">{address}</code>
+          <CopyButton text={address} source={source} />
+        </span>
       </li>
       <li className="hop">
         <span className="hop-label">{jumpLabel}</span>

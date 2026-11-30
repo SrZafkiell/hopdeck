@@ -1,4 +1,4 @@
-import { Events } from "@wailsio/runtime";
+import { Clipboard, Events } from "@wailsio/runtime";
 import { DeckService } from "../bindings/github.com/SrZafkiell/hopdeck";
 import type * as models from "../bindings/github.com/SrZafkiell/hopdeck/models";
 import {
@@ -13,6 +13,7 @@ import {
   type ProfileKind,
   type ProfileSource,
   type Snapshot,
+  type TunnelSource,
   type TunnelState,
 } from "./types";
 
@@ -94,6 +95,21 @@ export const goPorts: PortSource = {
   },
   async choose(tunnel, port) {
     await DeckService.ChoosePort(tunnel.deckFile, tunnel.name, port);
+  },
+};
+
+// goTunnels asks the Go side to connect or disconnect a tunnel. The Go side answers at
+// once and reports the tunnel's progress in the snapshots. The local address goes to the
+// system clipboard through the Wails runtime.
+export const goTunnels: TunnelSource = {
+  async connect(tunnel) {
+    await DeckService.Connect(tunnel.deckFile, tunnel.name);
+  },
+  async disconnect(tunnel) {
+    await DeckService.Disconnect(tunnel.deckFile, tunnel.name);
+  },
+  async copy(text) {
+    await Clipboard.SetText(text);
   },
 };
 
