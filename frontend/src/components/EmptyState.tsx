@@ -1,4 +1,4 @@
-import type { FolderSource } from "../types";
+import type { FolderSource, ImportPreview, ImportSource } from "../types";
 import { DeckActions } from "./DeckActions";
 
 interface EmptyStateProps {
@@ -7,11 +7,20 @@ interface EmptyStateProps {
   /** Why the decks folder cannot be read; empty when it can. */
   error: string;
   folderSource: FolderSource;
+  importSource: ImportSource;
+  onPreview: (preview: ImportPreview) => void;
 }
 
 // Shown while no deck file is in the decks folder: what a deck file is and how to add
-// one, in two sentences, then where the folder is, with a button that opens it.
-export function EmptyState({ folder, error, folderSource }: EmptyStateProps) {
+// one, in two sentences, then where the folder is, with the buttons that import a file
+// and open the folder.
+export function EmptyState({
+  folder,
+  error,
+  folderSource,
+  importSource,
+  onPreview,
+}: EmptyStateProps) {
   return (
     <div className="empty-state">
       <p className="empty-prompt" aria-hidden="true">
@@ -21,8 +30,9 @@ export function EmptyState({ folder, error, folderSource }: EmptyStateProps) {
       <h2>No deck files yet</h2>
       <p>
         Hopdeck opens the tunnels described in a deck file, a small file that
-        your administrator gives you. Put the deck file in the decks folder and
-        its tunnels appear in the list.
+        your administrator gives you. Import it or drop it on this window, and
+        Hopdeck shows where each tunnel goes before it adds the file to the
+        decks folder.
       </p>
       {folder && (
         <p className="empty-folder">
@@ -32,7 +42,12 @@ export function EmptyState({ folder, error, folderSource }: EmptyStateProps) {
       {error && (
         <p className="empty-error">The decks folder cannot be read: {error}</p>
       )}
-      <DeckActions folder={folder} folderSource={folderSource} />
+      <DeckActions
+        folder={folder}
+        folderSource={folderSource}
+        importSource={importSource}
+        onPreview={onPreview}
+      />
     </div>
   );
 }

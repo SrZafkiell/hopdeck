@@ -1,7 +1,10 @@
 import {
   maxLocalPort,
   minLocalPort,
+  type DeckFile,
   type FolderSource,
+  type ImportPreview,
+  type ImportSource,
   type PortSource,
   type ProfileOption,
   type ProfileSource,
@@ -165,6 +168,149 @@ export function sampleProfiles(
               },
         ),
       }));
+    },
+  };
+}
+
+// Made-up files to import, in the order the sample's import button previews them: a new
+// deck file, one that replaces a deck file of the sample, one with a problem in it and
+// one that is not named like a deck file.
+const samplePreviews: ImportPreview[] = [
+  {
+    status: "ready",
+    token: "sample-platform",
+    file: "platform.hopdeck.yaml",
+    name: "platform",
+    suggestedProfile: "example-sso",
+    profileFound: true,
+    tunnels: [
+      {
+        name: "grafana",
+        region: "eu-west-1",
+        jumpHost: "tag:Name=platform-jump",
+        remoteHost: "grafana.platform.example.internal",
+        remotePort: 3000,
+        localPort: 13000,
+      },
+      {
+        name: "jump-ssh",
+        region: "eu-west-1",
+        jumpHost: "i-1234567890abcdef0",
+        remoteHost: "",
+        remotePort: 22,
+        localPort: 12222,
+      },
+    ],
+    reason: "",
+    problems: [],
+  },
+  {
+    status: "replaces",
+    token: "sample-staging",
+    file: "staging.hopdeck.yaml",
+    name: "staging",
+    suggestedProfile: "team-admin",
+    profileFound: false,
+    tunnels: [
+      {
+        name: "admin-api",
+        region: "eu-west-1",
+        jumpHost: "tag:Name=staging-jump",
+        remoteHost: "admin.api.example.internal",
+        remotePort: 9443,
+        localPort: 18443,
+      },
+    ],
+    reason: "",
+    problems: [],
+  },
+  {
+    status: "refused",
+    token: "",
+    file: "vendor.hopdeck.yaml",
+    name: "",
+    suggestedProfile: "",
+    profileFound: false,
+    tunnels: [],
+    reason: "",
+    problems: [
+      {
+        line: 9,
+        field: "tunnels[1].remote.host",
+        text: "looks like an AWS credential; a deck file never holds one, so remove it and share credentials another way",
+      },
+    ],
+  },
+  {
+    status: "refused",
+    token: "",
+    file: "notes.txt",
+    name: "",
+    suggestedProfile: "",
+    profileFound: false,
+    tunnels: [],
+    reason:
+      "Only deck files can be imported, and the name of a deck file ends in .hopdeck.yaml.",
+    problems: [],
+  },
+];
+
+// The deck file a sample preview adds, as the Go side would load it.
+function deckOf(preview: ImportPreview, profile: string): DeckFile {
+  return {
+    file: preview.file,
+    name: preview.name,
+    profile,
+    suggestedProfile: preview.suggestedProfile,
+    problems: [],
+    tunnels: preview.tunnels.map((tunnel): Tunnel => ({
+      ...tunnel,
+      id: `${preview.file}/${tunnel.name}`,
+      deck: preview.name,
+      deckFile: preview.file,
+      deckPort: tunnel.localPort,
+      profile: profile || null,
+      state: "idle",
+      reason: profile ? "" : "No AWS profile is chosen for this deck file yet.",
+    })),
+  };
+}
+
+// An import source for the sample: each press of the import button previews the next
+// made-up file, and accepting adds it to the sample snapshot (in place of a deck file of
+// the same name, whose profile stays). Nothing is dropped on the dev server.
+export function sampleImport(
+  apply: (change: (snapshot: Snapshot) => Snapshot) => void,
+): ImportSource {
+  let turn = 0;
+  return {
+    async choose() {
+      const preview = samplePreviews[turn % samplePreviews.length];
+      turn += 1;
+      return preview;
+    },
+    async accept(token) {
+      const preview = samplePreviews.find(
+        (each) => token !== "" && each.token === token,
+      );
+      if (!preview) {
+        throw new Error("this preview is out of date; choose the file again");
+      }
+      apply((snapshot) => {
+        const old = snapshot.decks.find((deck) => deck.file === preview.file);
+        const added = deckOf(preview, old?.profile ?? "");
+        const decks = old
+          ? snapshot.decks.map((deck) => (deck === old ? added : deck))
+          : [...snapshot.decks, added].sort((a, b) =>
+              a.file.localeCompare(b.file),
+            );
+        return { ...snapshot, decks };
+      });
+      return preview.file;
+    },
+    async cancel() {},
+    onDrop() {
+      return () => {};
     },
   };
 }
