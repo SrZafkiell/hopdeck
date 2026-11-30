@@ -60,10 +60,30 @@ func main() {
 	}
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "Hopdeck",
-		Width:  1000,
-		Height: 640,
-		URL:    "/",
+		Title:     "Hopdeck",
+		Width:     1000,
+		Height:    640,
+		MinWidth:  760,
+		MinHeight: 480,
+		URL:       "/",
+		// The window's own colors come from the palette of frontend/src/styles.css, so
+		// it never flashes white while the page loads and the title bar matches it.
+		BackgroundColour: application.NewRGB(0x07, 0x06, 0x0c),
+		Windows: application.WindowsWindow{
+			Theme: application.Dark,
+			CustomTheme: application.ThemeSettings{
+				DarkModeActive: &application.WindowTheme{
+					TitleBarColour:  application.NewRGBPtr(0x14, 0x10, 0x1f),
+					TitleTextColour: application.NewRGBPtr(0xec, 0xe7, 0xf6),
+					BorderColour:    application.NewRGBPtr(0x2a, 0x21, 0x40),
+				},
+				DarkModeInactive: &application.WindowTheme{
+					TitleBarColour:  application.NewRGBPtr(0x0d, 0x0a, 0x16),
+					TitleTextColour: application.NewRGBPtr(0x89, 0x7b, 0xa6),
+					BorderColour:    application.NewRGBPtr(0x1f, 0x18, 0x34),
+				},
+			},
+		},
 	})
 
 	if err := app.Run(); err != nil {
