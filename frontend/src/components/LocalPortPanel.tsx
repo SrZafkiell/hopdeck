@@ -77,27 +77,26 @@ export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
   const pickedHere = tunnel.localPort !== tunnel.deckPort;
   const status =
     check === null
-      ? { className: "port-checking", text: "Checking the port" }
+      ? { tone: "tone-busy", text: "Checking the port" }
       : check.free
         ? {
-            className: "port-free",
+            tone: "tone-ok",
             text: `Port ${check.port} is free on this computer.`,
           }
-        : { className: "port-busy", text: check.reason };
+        : { tone: "tone-bad", text: check.reason };
 
+  // The address itself is on the route above; this panel says whether it can be used.
   return (
     <div className="local-port">
-      <p>
-        <code>127.0.0.1:{tunnel.localPort}</code>
+      <p className="port-state" role="status">
+        <span className={`led ${status.tone}`} aria-hidden="true" />
+        <span>{status.text}</span>
       </p>
       {pickedHere && (
         <p className="port-note">
           {`Picked for this computer. The deck file says ${tunnel.deckPort}.`}
         </p>
       )}
-      <p className={`port-state ${status.className}`} role="status">
-        {status.text}
-      </p>
       {editing ? (
         // noValidate: the panel says what is wrong with a port itself, in the same words
         // as the rest of the window, instead of the browser's own bubble.
@@ -113,7 +112,9 @@ export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
               autoFocus
             />
           </label>
-          <button type="submit">Save</button>
+          <button type="submit" className="primary">
+            Save
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -125,9 +126,13 @@ export function LocalPortPanel({ tunnel, source }: LocalPortPanelProps) {
           </button>
         </form>
       ) : (
-        <div className="port-actions">
+        <div className="actions">
           {check !== null && !check.free && check.suggestion > 0 && (
-            <button type="button" onClick={() => choose(check.suggestion)}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => choose(check.suggestion)}
+            >
               Use port {check.suggestion}
             </button>
           )}

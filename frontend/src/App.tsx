@@ -43,6 +43,7 @@ function App() {
 
   const rows = rowsOf(snapshot);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
+  const tunnelCount = rows.filter((row) => row.kind === "tunnel").length;
 
   return (
     <div className="app">
@@ -56,6 +57,12 @@ function App() {
       )}
       <div className="panes">
         <nav className="pane list-pane" aria-label="Tunnel list">
+          <div className="cmd-head pane-head" aria-hidden="true">
+            <span className="sigil">$</span>
+            <span className="cmd">ls tunnels</span>
+            <span className="rule" />
+            <span className="meta">{tunnelCount}</span>
+          </div>
           <TunnelList
             rows={rows}
             selectedId={selectedId}

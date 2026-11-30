@@ -10,6 +10,10 @@ interface EmptyStateProps {
 export function EmptyState({ folder, error }: EmptyStateProps) {
   return (
     <div className="empty-state">
+      <p className="empty-prompt" aria-hidden="true">
+        <span className="sigil">$</span> <span className="cmd">ls decks</span>
+        <span className="cursor" />
+      </p>
       <h2>No deck files yet</h2>
       <p>
         Hopdeck opens the tunnels described in a deck file, a small file that

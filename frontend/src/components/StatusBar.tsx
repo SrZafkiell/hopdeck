@@ -25,9 +25,18 @@ export function StatusBar({ snapshot }: StatusBarProps) {
   }
 
   return (
-    <footer className="status-bar" role="status" aria-live="polite">
-      <span>{summary}</span>
-      <span>{connected} connected</span>
+    <footer className="status-bar">
+      <span className="sb-tag">hopdeck</span>
+      <div className="sb-live" role="status" aria-live="polite">
+        <span className="sb-summary">{summary}</span>
+        <span className="sb-connected">
+          <span
+            className={`led ${connected > 0 ? "tone-ok" : "tone-idle"}`}
+            aria-hidden="true"
+          />
+          {connected} connected
+        </span>
+      </div>
     </footer>
   );
 }

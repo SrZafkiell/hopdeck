@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import {
   stateLabels,
   type DeckFile,
@@ -6,7 +7,9 @@ import {
   type ProfileSource,
   type Row,
   type Tunnel,
+  type TunnelState,
 } from "../types";
+import { CommandHead } from "./CommandHead";
 import { IdentityPanel } from "./IdentityPanel";
 import { LocalPortPanel } from "./LocalPortPanel";
 import { ProfileChooser } from "./ProfileChooser";
@@ -38,8 +41,9 @@ export function DetailPane({ row, profiles, ports }: DetailPaneProps) {
   );
 }
 
-// Where a tunnel goes: the local address to use, the remote end, the jump host and the
-// AWS profile of its deck file, with the state and its reason on top.
+// Where a tunnel goes and what it needs: the state and its reason on top, the route from
+// this computer to the remote end, then the local port and the AWS sign-in of its deck
+// file.
 function TunnelDetail({
   tunnel,
   deck,
@@ -53,56 +57,96 @@ function TunnelDetail({
 }) {
   return (
     <article className="detail" aria-labelledby="detail-title">
-      <h2 id="detail-title">{tunnel.name}</h2>
-      <p className={`detail-state state-${tunnel.state}`}>
-        {stateLabels[tunnel.state]}
-        {tunnel.reason && (
-          <span className="detail-reason"> - {tunnel.reason}</span>
-        )}
-      </p>
-      <dl className="detail-fields">
-        <dt>Local address</dt>
-        <dd>
-          <LocalPortPanel key={tunnel.id} tunnel={tunnel} source={ports} />
-        </dd>
-        <dt>Remote</dt>
-        <dd>
-          {tunnel.remoteHost ? (
-            <code>
-              {tunnel.remoteHost}:{tunnel.remotePort}
-            </code>
-          ) : (
-            <>
-              Port <code>{tunnel.remotePort}</code> on the jump host
-            </>
-          )}
-        </dd>
-        <dt>Jump host</dt>
-        <dd>
-          <code>{tunnel.jumpHost}</code>
-        </dd>
-        <dt>Region</dt>
-        <dd>{tunnel.region}</dd>
-        <dt>AWS profile</dt>
-        <dd>
-          <ProfileChooser deck={deck} source={profiles} />
-        </dd>
+      <header className="detail-head">
+        <div>
+          <h2 id="detail-title" className="detail-title">
+            {tunnel.name}
+          </h2>
+          <p className="detail-sub">
+            From the deck <code>{tunnel.deck}</code>
+          </p>
+        </div>
+        <StateBadge state={tunnel.state} label={stateLabels[tunnel.state]} />
+      </header>
+      {tunnel.reason && (
+        <p
+          className={`detail-reason${tunnel.state === "failed" ? " is-failed" : ""}`}
+        >
+          {tunnel.reason}
+        </p>
+      )}
+      <Route tunnel={tunnel} />
+      <section className="detail-section" aria-labelledby="port-head">
+        <CommandHead id="port-head" text="local port" />
+        <LocalPortPanel key={tunnel.id} tunnel={tunnel} source={ports} />
+      </section>
+      <section className="detail-section" aria-labelledby="sign-in-head">
+        <CommandHead id="sign-in-head" text="aws sign-in" />
+        <ProfileChooser deck={deck} source={profiles} />
         {deck.profile && (
-          <>
-            <dt>Identity</dt>
-            <dd>
-              <IdentityPanel
-                profile={deck.profile}
-                region={tunnel.region}
-                source={profiles}
-              />
-            </dd>
-          </>
+          <IdentityPanel
+            profile={deck.profile}
+            region={tunnel.region}
+            source={profiles}
+          />
         )}
-        <dt>Deck</dt>
-        <dd>{tunnel.deck}</dd>
-      </dl>
+      </section>
     </article>
+  );
+}
+
+// The way a tunnel goes, hop by hop: the local address on this computer, the jump host
+// and, for a tunnel to another host, that host. The nodes and the links between them
+// take the color of the tunnel's state.
+function Route({ tunnel }: { tunnel: Tunnel }) {
+  const jumpLabel = tunnel.remoteHost
+    ? `jump host, ${tunnel.region}`
+    : `jump host, ${tunnel.region}, port ${tunnel.remotePort}`;
+  return (
+    <ol className={`route state-${tunnel.state}`} aria-label="Route">
+      <li className="hop">
+        <span className="hop-label">this computer</span>
+        <code className="hop-value">127.0.0.1:{tunnel.localPort}</code>
+      </li>
+      <li className="hop">
+        <span className="hop-label">{jumpLabel}</span>
+        <code className="hop-value">
+          <Breakable text={tunnel.jumpHost} />
+        </code>
+      </li>
+      {tunnel.remoteHost && (
+        <li className="hop">
+          <span className="hop-label">remote host</span>
+          <code className="hop-value">
+            <Breakable text={`${tunnel.remoteHost}:${tunnel.remotePort}`} />
+          </code>
+        </li>
+      )}
+    </ol>
+  );
+}
+
+// A host name that may wrap after a dot or before a colon, never in the middle of a
+// label, when its column is too narrow for it.
+function Breakable({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(?<=\.)|(?=:)/).map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && <wbr />}
+          {part}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function StateBadge({ state, label }: { state: TunnelState; label: string }) {
+  return (
+    <p className={`badge state-${state}`}>
+      <span className={`led state-${state}`} aria-hidden="true" />
+      {label}
+    </p>
   );
 }
 
@@ -111,8 +155,15 @@ function TunnelDetail({
 function BrokenDeck({ deck }: { deck: DeckFile }) {
   return (
     <article className="detail" aria-labelledby="detail-title">
-      <h2 id="detail-title">{deck.file}</h2>
-      <p className="detail-state state-failed">Cannot be read</p>
+      <header className="detail-head">
+        <div>
+          <h2 id="detail-title" className="detail-title">
+            {deck.file}
+          </h2>
+          <p className="detail-sub">Deck file</p>
+        </div>
+        <StateBadge state="failed" label="Cannot be read" />
+      </header>
       <p className="detail-note">
         None of the tunnels of this file are shown until these problems are
         fixed. Fix them in the file and save it; the list updates by itself.
