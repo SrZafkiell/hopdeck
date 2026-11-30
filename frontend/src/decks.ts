@@ -6,6 +6,9 @@ import {
   stateLabels,
   type FolderSource,
   type IdentityState,
+  type ImportPreview,
+  type ImportSource,
+  type ImportStatus,
   type PortSource,
   type ProfileKind,
   type ProfileSource,
@@ -101,6 +104,46 @@ export const goFolder: FolderSource = {
     await DeckService.OpenDecksFolder();
   },
 };
+
+// goImport previews a deck file chosen in the system's file dialog or dropped on the
+// window, and asks the Go side to add it once the person accepts. The window never
+// names a file to read or to add: the Go side reads the file for the preview and adds
+// exactly those bytes for the token of that preview.
+export const goImport: ImportSource = {
+  async choose() {
+    return toPreview(await DeckService.ChooseDeckToImport());
+  },
+  async accept(token) {
+    return await DeckService.ImportDeck(token);
+  },
+  async cancel() {
+    await DeckService.CancelImport();
+  },
+  onDrop(handler) {
+    return Events.On("import-preview", (event) =>
+      handler(toPreview(event.data)),
+    );
+  },
+};
+
+const importStatuses: ImportStatus[] = [
+  "ready",
+  "replaces",
+  "unchanged",
+  "refused",
+  "cancelled",
+];
+
+// toPreview turns the generated model into the window's own type. An unknown status is
+// shown as refused rather than trusted.
+function toPreview(model: models.ImportPreview): ImportPreview {
+  return {
+    ...model,
+    status: importStatuses.find((known) => known === model.status) ?? "refused",
+    tunnels: model.tunnels ?? [],
+    problems: model.problems ?? [],
+  };
+}
 
 const identityStates: IdentityState[] = [
   "valid",

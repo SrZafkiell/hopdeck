@@ -147,6 +147,9 @@ type DeckServiceOptions struct {
 	// OpenFolder opens a folder in the system's file manager. When nil, Wails does; tests
 	// set a fake.
 	OpenFolder func(path string) error
+	// ChooseFile shows the system's file dialog for a deck file to import and returns the
+	// chosen path, or an empty one. When nil, Wails does; tests set a fake.
+	ChooseFile func() (string, error)
 }
 
 // DeckService watches the decks folder, keeps the profile chosen for each deck file, and
@@ -160,8 +163,12 @@ type DeckService struct {
 	profileFiles profiles.Files
 	check        func(ctx context.Context, profile, region string) identity.Result
 	openFolder   func(path string) error
+	chooseFile   func() (string, error)
 	// emit sends a new snapshot to the window; main sets it once the app exists.
 	emit func(Snapshot)
+
+	// imports holds the deck file previewed for import, until it is added or dropped.
+	imports importer
 
 	// choosing serializes ChooseProfile and ChoosePort, which read, change and save the
 	// settings.
@@ -189,6 +196,10 @@ func NewDeckService(options DeckServiceOptions) *DeckService {
 	if openFolder == nil {
 		openFolder = openInFileManager
 	}
+	chooseFile := options.ChooseFile
+	if chooseFile == nil {
+		chooseFile = chooseDeckFile
+	}
 	return &DeckService{
 		folder:       options.Folder,
 		notice:       options.Notice,
@@ -196,6 +207,7 @@ func NewDeckService(options DeckServiceOptions) *DeckService {
 		profileFiles: options.ProfileFiles,
 		check:        check,
 		openFolder:   openFolder,
+		chooseFile:   chooseFile,
 		settings:     current,
 		snapshot:     Snapshot{Folder: options.Folder, Decks: []DeckFile{}, Notice: options.Notice},
 	}

@@ -130,6 +130,55 @@ export interface PortSource {
   choose(tunnel: Tunnel, port: number): Promise<void>;
 }
 
+/** Where an import preview stands: the file can be added, can be added in place of a
+ * different file of the same name, is already in the folder, cannot be added, or no
+ * file was chosen. */
+export type ImportStatus =
+  "ready" | "replaces" | "unchanged" | "refused" | "cancelled";
+
+/** One tunnel of a deck file as the file describes it. */
+export interface PreviewTunnel {
+  name: string;
+  region: string;
+  jumpHost: string;
+  /** Empty for a port on the jump host itself. */
+  remoteHost: string;
+  remotePort: number;
+  localPort: number;
+}
+
+/** What the window shows of a deck file before it is added to the decks folder: where
+ * each tunnel goes, or why the file cannot be added. */
+export interface ImportPreview {
+  status: ImportStatus;
+  /** Names this preview when the person accepts it; empty unless it can be added. */
+  token: string;
+  /** The name the file has, and keeps, in the decks folder. */
+  file: string;
+  name: string;
+  suggestedProfile: string;
+  /** True when this computer has a profile named like the suggested one. */
+  profileFound: boolean;
+  tunnels: PreviewTunnel[];
+  /** Why the file is refused when the cause is not inside it, such as its name. */
+  reason: string;
+  problems: Problem[];
+}
+
+/** Where the window gets deck files to import and adds them: the Go side, or the
+ * development sample. */
+export interface ImportSource {
+  /** Shows the system's file dialog and previews the file chosen there. */
+  choose(): Promise<ImportPreview>;
+  /** Adds the previewed file to the decks folder and returns its name there. */
+  accept(token: string): Promise<string>;
+  /** Drops the preview without adding anything. */
+  cancel(): Promise<void>;
+  /** Calls back with the preview of each file dropped on the window; returns a
+   * function that stops listening. */
+  onDrop(handler: (preview: ImportPreview) => void): () => void;
+}
+
 /** Where the window asks for the decks folder to be opened: the Go side, or the
  * development sample. */
 export interface FolderSource {
