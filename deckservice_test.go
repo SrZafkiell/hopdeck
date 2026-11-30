@@ -214,9 +214,14 @@ func (f *fixture) saved(t *testing.T) settings.Settings {
 // tunnelView returns a tunnel of the team deck file from the service's latest snapshot.
 func (f *fixture) tunnelView(t *testing.T, name string) TunnelView {
 	t.Helper()
-	for _, tunnel := range f.service.Snapshot().Decks[0].Tunnels {
-		if tunnel.Name == name {
-			return tunnel
+	for _, file := range f.service.Snapshot().Decks {
+		if file.File != "team.hopdeck.yaml" {
+			continue
+		}
+		for _, tunnel := range file.Tunnels {
+			if tunnel.Name == name {
+				return tunnel
+			}
 		}
 	}
 	t.Fatalf("no tunnel %s", name)

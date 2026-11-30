@@ -150,6 +150,9 @@ type DeckServiceOptions struct {
 	// ChooseFile shows the system's file dialog for a deck file to import and returns the
 	// chosen path, or an empty one. When nil, Wails does; tests set a fake.
 	ChooseFile func() (string, error)
+	// Opener opens the sessions of tunnels. When nil, the app has none yet and every
+	// Connect says so after its checks; tests set a fake.
+	Opener Opener
 }
 
 // DeckService watches the decks folder, keeps the profile chosen for each deck file, and
@@ -164,6 +167,7 @@ type DeckService struct {
 	check        func(ctx context.Context, profile, region string) identity.Result
 	openFolder   func(path string) error
 	chooseFile   func() (string, error)
+	opener       Opener
 	// emit sends a new snapshot to the window; main sets it once the app exists.
 	emit func(Snapshot)
 
@@ -180,6 +184,8 @@ type DeckService struct {
 	folderErr error
 	snapshot  Snapshot
 	stop      context.CancelFunc
+	// runs are the tunnels the person asked for, by deck file and name.
+	runs map[runKey]*run
 }
 
 // NewDeckService returns a service with the given options.
@@ -200,6 +206,10 @@ func NewDeckService(options DeckServiceOptions) *DeckService {
 	if chooseFile == nil {
 		chooseFile = chooseDeckFile
 	}
+	var opener Opener = notBuilt{}
+	if options.Opener != nil {
+		opener = options.Opener
+	}
 	return &DeckService{
 		folder:       options.Folder,
 		notice:       options.Notice,
@@ -208,8 +218,10 @@ func NewDeckService(options DeckServiceOptions) *DeckService {
 		check:        check,
 		openFolder:   openFolder,
 		chooseFile:   chooseFile,
+		opener:       opener,
 		settings:     current,
 		snapshot:     Snapshot{Folder: options.Folder, Decks: []DeckFile{}, Notice: options.Notice},
+		runs:         map[runKey]*run{},
 	}
 }
 
@@ -271,6 +283,9 @@ func (s *DeckService) ChooseProfile(deckFile, profile string) error {
 
 	s.mu.Lock()
 	s.settings = next
+	// A failure of the deck file's tunnels may have been about the profile: the new
+	// choice clears it. A running tunnel keeps its session until it is disconnected.
+	s.forgetRuns(deckFile, "")
 	s.mu.Unlock()
 	s.refresh()
 	return nil
@@ -312,6 +327,10 @@ func (s *DeckService) ChoosePort(deckFile, tunnelName string, port int) error {
 		s.mu.Unlock()
 		return fmt.Errorf("the tunnel %q is not in a loaded deck file %q", tunnelName, deckFile)
 	}
+	if r := s.runs[runKey{deckFile, tunnelName}]; r != nil && r.running() {
+		s.mu.Unlock()
+		return fmt.Errorf("disconnect the tunnel %s before you change its port", tunnelName)
+	}
 	back := port == 0 || port == found.LocalPort
 	if !back {
 		if port < deck.MinLocalPort || port > deck.MaxLocalPort {
@@ -343,6 +362,8 @@ func (s *DeckService) ChoosePort(deckFile, tunnelName string, port int) error {
 
 	s.mu.Lock()
 	s.settings = next
+	// A failure on the old port, such as a busy one, is cleared by the new choice.
+	s.forgetRuns(deckFile, tunnelName)
 	s.mu.Unlock()
 	s.refresh()
 	return nil
@@ -462,32 +483,47 @@ func (s *DeckService) ServiceStartup(_ context.Context, _ application.ServiceOpt
 	return nil
 }
 
-// ServiceShutdown stops watching when the app ends.
+// ServiceShutdown stops watching when the app ends, and stops every tunnel it runs.
 func (s *DeckService) ServiceShutdown() error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.stop != nil {
 		s.stop()
 	}
-	return nil
+	ends := s.stopAllRuns()
+	s.mu.Unlock()
+	var failed []error
+	for _, end := range ends {
+		if err := end.finish(); err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
 }
 
-// update takes the deck files Watch reports and refreshes the window.
+// update takes the deck files Watch reports and refreshes the window. A tunnel that runs
+// while its deck file changes it, or no longer holds it, is stopped.
 func (s *DeckService) update(files []deck.File, err error) {
 	s.mu.Lock()
 	s.files = files
 	s.folderErr = err
+	ends := s.reconcileRuns()
 	s.mu.Unlock()
+	for _, end := range ends {
+		// The tunnel shows as disconnected either way; a session that could not be ended
+		// in AWS ends with its idle timeout.
+		_ = end.finish()
+	}
 	s.refresh()
 }
 
-// refresh rebuilds the snapshot from the latest deck files and choices, and sends it.
+// refresh rebuilds the snapshot from the latest deck files, choices and tunnels, and
+// sends it.
 func (s *DeckService) refresh() {
 	// When the AWS files cannot be read, known stays nil and a chosen profile is not
 	// flagged as missing; the chooser shows the error instead.
 	known, _ := s.knownProfiles()
 	s.mu.Lock()
-	snapshot := snapshotOf(s.folder, s.files, s.folderErr, s.settings, known)
+	snapshot := applyRuns(snapshotOf(s.folder, s.files, s.folderErr, s.settings, known), s.runStatuses())
 	snapshot.Notice = s.notice
 	s.snapshot = snapshot
 	emit := s.emit
