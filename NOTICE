@@ -6,3 +6,11 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 Hopdeck is an independent project. It is not affiliated with, or endorsed by,
 Amazon Web Services. AWS and the names of AWS services are trademarks of Amazon.com,
 Inc. or its affiliates.
+
+The window uses two fonts that ship inside the application, both licensed under the
+SIL Open Font License, Version 1.1 (https://openfontlicense.org):
+
+- JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
+  (https://github.com/JetBrains/JetBrainsMono)
+- Space Grotesk, Copyright 2020 The Space Grotesk Project Authors
+  (https://github.com/floriankarsten/space-grotesk)
