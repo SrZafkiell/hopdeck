@@ -297,6 +297,17 @@ Both builds were scanned with `govulncheck` v1.10.0 in binary mode, on 2026-12-0
   configuration (`log_windows.go`). No run wrote a log file. In variant d, Hopdeck must
   not ship a `seelog.xml`, and a `seelog.xml` that an administrator puts in the plugin's
   folder would configure Hopdeck's workers too.
+- With no `seelog.xml` next to the executable, the code also watches the plugin's folder
+  while a session runs, and loads a `seelog.xml` that appears there later (`log.go:127`,
+  `config_watcher.go:51`). The worker's environment cannot move that folder, as the sixth
+  run found. The worker can move it in code: the folder comes from the exported variable
+  `EnvProgramFiles` of the plugin's `log` package, which the code reads when the entry
+  point starts its logger (`session.go:149`). A worker that sets it first to a folder
+  Hopdeck owns keeps both the lookup and the watcher out of the plugin's folder. An
+  offline check confirmed it: with the variable set first, a `seelog.xml` in the chosen
+  folder configured the entry point's logging; without it, the code looked in the
+  plugin's folder. An empty value would not do, because the path would then be relative
+  to the worker's current folder.
 - The exit code does not tell a failed start from a normal end. The plugin's entry point
   returns nothing, and the plugin program's `main` only calls it, so neither the program
   nor a worker exits with an error code when a session cannot start. In the offline
