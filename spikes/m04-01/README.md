@@ -24,6 +24,10 @@ greeting through the local port. "Private" is the memory only that process uses;
 For comparison, the harness itself, with no session inside, held 23 to 25 MB of working
 set.
 
+Two later runs of variant d gave both tunnels 2.7 to 2.9 s, the second of them with
+neither the AWS CLI nor the plugin program reachable (see
+[Two more runs of variant d](#two-more-runs-of-variant-d)).
+
 The recommendation for M04-02 is variant d. The reasons are at the end of this report.
 
 ## How it was run
@@ -46,6 +50,8 @@ The recommendation for M04-02 is variant d. The reasons are at the end of this r
   harness: it probed the two tunnels one after the other, so the time of tunnel 2 in run
   d (7.0 s) included about 4 s of checks on tunnel 1. The defect was fixed before run c,
   which probed both tunnels at once. Tunnel 1's time in run d (2.9 s) was not affected.
+- Two more runs of variant d followed on the same day, with the fixed harness. They are
+  described after the output of the first four.
 
 ## What each run printed
 
@@ -118,6 +124,68 @@ tunnel: usable 2.6 s after the StartSession request; MySQL greeting: true; the p
 this program, the app with the session inside: 55.6 MB private, 26.2 MB working set
 sending TerminateSession; the app should keep running for 10 s
   plugin: Exiting session with sessionId: <redacted>.
+```
+
+## Two more runs of variant d
+
+Both ran with the fixed harness and two tunnels.
+
+The fifth run repeated the first. Both tunnels were usable after 2.9 s, so the 7.0 s of
+tunnel 2 in the first run came from the harness defect alone.
+
+The sixth run checked the plan's claim that nothing else needs to be installed. The AWS
+CLI and the plugin are installed on this machine, so the run hid them: the program search
+path (`PATH`) held only `C:\Windows\System32`, where neither of them is. Both tunnels
+worked, usable after 2.7 and 2.9 s. The plugin's install folder stayed on disk, which does
+not change the result:
+
+- At the pinned commit, the plugin's code uses that folder for one thing on Windows: it
+  looks there for a `seelog.xml` (`log_windows.go`). The folder holds only
+  `seelog.xml.template`, so the lookup found nothing, as it would on a machine without
+  the plugin. `sessionutil_windows.go` also reads `ProgramFiles`, but never uses it.
+- The plugin's code starts no other program and reads no registry key on Windows.
+- Variant d never starts the plugin program: the harness looks for it in mode c only.
+
+The run was also meant to point `ProgramFiles` at an empty folder. That cannot be done
+from outside the process: Windows sets `ProgramFiles` itself when it starts a process, so
+a value set by the parent does not reach the child. This was tried from Git Bash, from
+PowerShell and with Go's `os/exec`; an ordinary variable set the same way passed through
+each time.
+
+The output of each run follows, again without the byte count of the server greeting.
+
+Variant d, two tunnels, the fifth run:
+
+```
+spike M04-01, mode d, two tunnels, this program 13.2 MB
+each tunnel runs in: worker (this program)
+tunnel 1: usable 2.9 s after the StartSession request; MySQL greeting: true; the port answers on loopback only; its process: 54.1 MB private, 24.8 MB working set
+tunnel 2: usable 2.9 s after the StartSession request; MySQL greeting: true; the port answers on loopback only; its process: 53.7 MB private, 24.7 MB working set
+tunnel 1 again, with both open: MySQL greeting: true
+tunnel 2 again, with both open: MySQL greeting: true
+this program, the app: 55.7 MB private, 25.4 MB working set
+tunnel 1: TerminateSession sent; its process ended 0.3 s later, exit code 0
+tunnel 2: TerminateSession sent; its process ended 0.3 s later, exit code 0
+this program is still running after every session ended: yes
+```
+
+Variant d, two tunnels, the sixth run. The first two lines come from the script that
+started it. A third line of that script is left out: it checked the empty folder, not what
+the harness saw.
+
+```
+aws on PATH: no
+session-manager-plugin on PATH: no
+spike M04-01, mode d, two tunnels, this program 13.2 MB
+each tunnel runs in: worker (this program)
+tunnel 1: usable 2.7 s after the StartSession request; MySQL greeting: true; the port answers on loopback only; its process: 53.6 MB private, 24.4 MB working set
+tunnel 2: usable 2.9 s after the StartSession request; MySQL greeting: true; the port answers on loopback only; its process: 53.9 MB private, 25.0 MB working set
+tunnel 1 again, with both open: MySQL greeting: true
+tunnel 2 again, with both open: MySQL greeting: true
+this program, the app: 54.9 MB private, 25.4 MB working set
+tunnel 1: TerminateSession sent; its process ended 0.3 s later, exit code 0
+tunnel 2: TerminateSession sent; its process ended 0.3 s later, exit code 0
+this program is still running after every session ended: yes
 ```
 
 ## Why variants a and b end the app
@@ -300,6 +368,13 @@ bin/spike.exe -config <file> -mode d -two
 bin/spike-noplugin.exe -config <file> -mode c -two
 bin/spike-client.exe -config <file> -mode b
 bin/spike.exe -config <file> -mode a
+```
+
+To repeat the sixth run, start the harness from Git Bash with the search path cut to
+Windows' own folder:
+
+```
+PATH=/c/Windows/System32 bin/spike.exe -config <file> -mode d -two
 ```
 
 The profile needs `ssm:StartSession` on the instance and the document, and
