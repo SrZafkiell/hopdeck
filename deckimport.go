@@ -269,11 +269,11 @@ func writeDeckFile(folder, name string, data []byte) error {
 	tempName := temp.Name()
 	defer os.Remove(tempName) // Fails harmlessly once the file is renamed.
 	if _, err := temp.Write(data); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Sync(); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Close(); err != nil {

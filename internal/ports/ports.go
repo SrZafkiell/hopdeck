@@ -90,7 +90,7 @@ func (p probe) reserve(port int) (net.Listener, error) {
 	// user that listens on all addresses does not stop a listen on 127.0.0.1, and the
 	// tunnel would then take that program's local connections.
 	if conn, err := p.dial("tcp", address, dialTimeout); err == nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, &Error{Port: port, Kind: InUse}
 	}
 	listener, err := p.listen("tcp", address)

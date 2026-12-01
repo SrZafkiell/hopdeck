@@ -145,21 +145,21 @@ func (s *Store) Save(settings Settings) error {
 	}
 	tempPath := temp.Name()
 	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := temp.Sync(); err != nil {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := temp.Close(); err != nil {
-		os.Remove(tempPath)
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := os.Rename(tempPath, s.path); err != nil {
-		os.Remove(tempPath)
+		_ = os.Remove(tempPath)
 		return err
 	}
 	return nil
