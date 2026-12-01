@@ -1,0 +1,22 @@
+# Runs the shared gates of the Clouddecks home repository on every pull request. The
+# call is pinned by commit SHA, so a change to a gate reaches this repository only
+# through a reviewed change of this line.
+name: Pull request
+
+on:
+  pull_request:
+    # "edited" checks the title and body again after a change.
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Gates
+    permissions:
+      contents: read
+    uses: SrZafkiell/clouddecks/.github/workflows/gates.yml@0b52234faff08b2efe16db84b0e4f314a4b3386b # merge of clouddecks PR #68, 2026-12-01
