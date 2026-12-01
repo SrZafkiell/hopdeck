@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
       security-events: write # uploads the results to code scanning
-    uses: SrZafkiell/clouddecks/.github/workflows/go-code-scanning.yml@f0847e3b304335fa2a796218f83cfa7d967c5965 # test pin: clouddecks branch ci/23-code-scanning
+    uses: SrZafkiell/clouddecks/.github/workflows/go-code-scanning.yml@b3214f865bde2f9e059b9b2a47e4ae4c53b553d5 # merge of clouddecks PR #70, 2026-12-01
     with:
       codeql-languages: '["javascript-typescript", "actions"]'
       # The built front end is embedded but not in the repository.
