@@ -1,0 +1,34 @@
+# Code scanning for Hopdeck: CodeQL, gosec and govulncheck, from the shared workflow of
+# the Clouddecks home repository, pinned by commit SHA. It runs on every pull request, on
+# pushes to main (the baseline a pull request is compared with) and once a week, for
+# vulnerabilities disclosed after a change was merged.
+name: Code scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 5 * * 1" # Mondays, 05:41 UTC
+
+permissions: {}
+
+concurrency:
+  group: code-scanning-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Code scanning
+    permissions:
+      contents: read
+      security-events: write # uploads the results to code scanning
+    uses: SrZafkiell/clouddecks/.github/workflows/go-code-scanning.yml@f0847e3b304335fa2a796218f83cfa7d967c5965 # test pin: clouddecks branch ci/23-code-scanning
+    with:
+      codeql-languages: '["javascript-typescript", "actions"]'
+      # The built front end is embedded but not in the repository.
+      embed-placeholders: frontend/dist
+      # The spike is a module of its own that is not shipped.
+      exclude-dirs: spikes
+      # Hopdeck ships for Windows first; a Windows build needs no cgo.
+      goos: windows
