@@ -172,6 +172,7 @@ func (s *DeckService) preview(path string) ImportPreview {
 	if existing, found := s.sameName(name); found {
 		preview.File = existing
 		preview.Status = importReplaces
+		// #nosec G304 -- a name from the decks folder's own listing, read inside that folder
 		if current, err := os.ReadFile(filepath.Join(s.folder, existing)); err == nil && bytes.Equal(current, data) {
 			preview.Status = importUnchanged
 		}
@@ -234,6 +235,7 @@ func readDeckFile(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s is not a regular file.", name)
 	}
+	// #nosec G304 -- the file the person chose to import, checked to be a regular file first
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s cannot be read: %w", name, causeOf(err))
@@ -269,11 +271,11 @@ func writeDeckFile(folder, name string, data []byte) error {
 	tempName := temp.Name()
 	defer os.Remove(tempName) // Fails harmlessly once the file is renamed.
 	if _, err := temp.Write(data); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Sync(); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Close(); err != nil {

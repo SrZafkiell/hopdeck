@@ -50,7 +50,7 @@ var errNotBuilt = errors.New("this build of Hopdeck cannot open tunnels yet: its
 type notBuilt struct{}
 
 func (notBuilt) Open(_ context.Context, request OpenRequest) (Link, error) {
-	request.Listener.Close()
+	_ = request.Listener.Close()
 	return nil, errNotBuilt
 }
 
@@ -131,6 +131,7 @@ func (s *DeckService) Connect(deckFile, tunnelName string) error {
 		s.mu.Unlock()
 		return fmt.Errorf("the tunnel %s is already %s", tunnelName, state)
 	}
+	// #nosec G118 -- the run keeps cancel, and stopping the run calls it (ending.finish)
 	ctx, cancel := context.WithCancel(context.Background())
 	r.attempt++
 	r.cancel = cancel
@@ -192,12 +193,12 @@ func (s *DeckService) open(ctx context.Context, job openJob) {
 	}
 	view := s.CheckProfile(job.profile, job.tunnel.Region)
 	if view.State != string(identity.Valid) {
-		listener.Close()
+		_ = listener.Close()
 		fail(view.Reason)
 		return
 	}
 	if !s.fire(job, tunnel.Checked, "") {
-		listener.Close()
+		_ = listener.Close()
 		return
 	}
 
@@ -223,7 +224,7 @@ func (s *DeckService) open(ctx context.Context, job openJob) {
 	s.mu.Unlock()
 	if !current {
 		// Stopped while the session was opening: end it at once.
-		link.Close()
+		_ = link.Close()
 		return
 	}
 	s.refresh()

@@ -145,27 +145,28 @@ func (s *Store) Save(settings Settings) error {
 	}
 	tempPath := temp.Name()
 	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := temp.Sync(); err != nil {
-		temp.Close()
-		os.Remove(tempPath)
+		_ = temp.Close()
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := temp.Close(); err != nil {
-		os.Remove(tempPath)
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := os.Rename(tempPath, s.path); err != nil {
-		os.Remove(tempPath)
+		_ = os.Remove(tempPath)
 		return err
 	}
 	return nil
 }
 
 func readLimited(path string) ([]byte, error) {
+	// #nosec G304 -- Hopdeck's own settings file, from appdir.SettingsFile
 	file, err := os.OpenFile(path, os.O_RDONLY, 0)
 	if err != nil {
 		return nil, err

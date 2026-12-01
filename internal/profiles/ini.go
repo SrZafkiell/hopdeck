@@ -40,6 +40,7 @@ type section struct {
 // A missing file gives no sections. Problems name the file and the line, never the
 // content of the line.
 func readINI(path, label string, problems *[]string) ([]section, error) {
+	// #nosec G304 -- the AWS configuration file the AWS CLI would read, opened read-only
 	file, err := os.OpenFile(path, os.O_RDONLY, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
