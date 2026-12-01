@@ -166,6 +166,7 @@ func (s *Store) Save(settings Settings) error {
 }
 
 func readLimited(path string) ([]byte, error) {
+	// #nosec G304 -- Hopdeck's own settings file, from appdir.SettingsFile
 	file, err := os.OpenFile(path, os.O_RDONLY, 0)
 	if err != nil {
 		return nil, err

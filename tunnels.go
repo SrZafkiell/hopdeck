@@ -131,6 +131,7 @@ func (s *DeckService) Connect(deckFile, tunnelName string) error {
 		s.mu.Unlock()
 		return fmt.Errorf("the tunnel %s is already %s", tunnelName, state)
 	}
+	// #nosec G118 -- the run keeps cancel, and stopping the run calls it (ending.finish)
 	ctx, cancel := context.WithCancel(context.Background())
 	r.attempt++
 	r.cancel = cancel

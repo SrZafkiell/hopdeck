@@ -132,6 +132,7 @@ func Parse(name string, data []byte) (*Deck, error) {
 // Load reads and checks a deck file. It reads at most one byte more than MaxSize, so a
 // huge file is refused without being read whole.
 func Load(path string) (*Deck, error) {
+	// #nosec G304 -- a deck file the person chose or keeps in the decks folder; Parse checks it
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err

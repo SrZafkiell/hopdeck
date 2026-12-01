@@ -38,6 +38,7 @@ func Decks() (string, error) {
 		}
 		dir = filepath.Join(root, "decks")
 	}
+	// #nosec G703 -- the person's own config folder, or the HOPDECK_DECKS_DIR they set
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
