@@ -1,0 +1,83 @@
+# Dependabot keeps what Hopdeck is built from current: its Go modules, the packages of
+# the window, the shared workflows it calls, and the commit hooks. Every update arrives
+# as a pull request and passes the same gates as any other.
+#
+# A new release waits seven days before it is proposed: a release that is broken, or that
+# someone published after taking over a project, has time to be noticed. A fix for a
+# known vulnerability does not wait. Minor and patch releases come together once a week;
+# a major release comes alone, because it needs reading.
+version: 2
+
+updates:
+  # The Go modules of the application. The spike under spikes/ is a module of its own
+  # that is not shipped, and is not listed here.
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Bogota"
+    cooldown:
+      default-days: 7
+    groups:
+      go-modules:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build(deps)"
+    labels: ["type:chore", "area:foundation"]
+
+  # The packages of the window.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Bogota"
+    cooldown:
+      default-days: 7
+    groups:
+      npm-packages:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build(deps)"
+      prefix-development: "build(deps-dev)"
+    labels: ["type:chore", "area:foundation"]
+
+  # The shared workflows of the Clouddecks home repository, pinned by the commit of a
+  # version tag.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Bogota"
+    cooldown:
+      default-days: 7
+    groups:
+      shared-workflows:
+        patterns: ["*"]
+    commit-message:
+      prefix: "build(deps)"
+    labels: ["type:ci", "area:foundation"]
+
+  # The commit hooks of .pre-commit-config.yaml, pinned by commit.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Bogota"
+    cooldown:
+      default-days: 7
+    groups:
+      commit-hooks:
+        patterns: ["*"]
+    commit-message:
+      prefix: "build(deps)"
+    labels: ["type:chore", "area:foundation"]
