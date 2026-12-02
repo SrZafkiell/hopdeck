@@ -1,0 +1,20 @@
+# Settings of the shared gates for this repository. The Clouddecks home repository
+# explains each one: https://github.com/SrZafkiell/clouddecks/blob/main/docs/ci/README.md
+
+[commits]
+# A commit carries a GitHub noreply address, never a private or work address. The second
+# entry is the address of the merge commits GitHub itself makes.
+emails = ["@users.noreply.github.com", "noreply@github.com"]
+
+[hygiene]
+# The macOS build assets of the app template are larger than the limit of 500 KiB.
+large-files = [
+    "build/darwin/Assets.car",
+    "build/darwin/dmg-file-icon.icns",
+    "build/darwin/dmg-file-icon.png",
+]
+
+[real-data]
+# The version of the Windows common controls that the application manifest asks for. It
+# reads like an address.
+allow = ["6.0.0.0"]
