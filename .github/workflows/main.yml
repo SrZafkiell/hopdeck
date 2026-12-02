@@ -1,0 +1,24 @@
+# Runs the shared gates on main: after every merge, once a week and by hand. The weekly
+# run is for what changes without a commit, such as a vulnerability published for an
+# action the workflows use. Code scanning has a workflow of its own.
+name: Main
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "29 5 * * 1" # Mondays, 05:29 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: main-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Gates
+    permissions:
+      contents: read
+    uses: SrZafkiell/clouddecks/.github/workflows/gates.yml@2dbcb13c1abc548a0df149dac3f1c7f598aae90e # v1.0.0
