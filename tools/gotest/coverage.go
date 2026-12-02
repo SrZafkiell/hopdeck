@@ -153,7 +153,7 @@ func report(profilePath string, floor float64, out io.Writer, summaryPath string
 		fmt.Fprintln(out, "\n"+verdict)
 	}
 	if summaryPath != "" {
-		// #nosec G304 -- the path is the one GitHub Actions gives the job for its summary.
+		// #nosec G304 G703 -- the path is the one GitHub Actions gives the job for its summary.
 		summary, err := os.OpenFile(summaryPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			return err
