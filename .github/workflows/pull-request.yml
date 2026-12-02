@@ -19,4 +19,4 @@ jobs:
     name: Gates
     permissions:
       contents: read
-    uses: SrZafkiell/clouddecks/.github/workflows/gates.yml@0b52234faff08b2efe16db84b0e4f314a4b3386b # merge of clouddecks PR #68, 2026-12-01
+    uses: SrZafkiell/clouddecks/.github/workflows/gates.yml@20de2f4c5db231862eb503101e3fc6b659dfcb2f # test pin: clouddecks branch ci/27-gates-v2
