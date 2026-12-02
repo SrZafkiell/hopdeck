@@ -13,8 +13,3 @@ large-files = [
     "build/darwin/dmg-file-icon.icns",
     "build/darwin/dmg-file-icon.png",
 ]
-
-[real-data]
-# The version of the Windows common controls that the application manifest asks for. It
-# reads like an address.
-allow = ["6.0.0.0"]
