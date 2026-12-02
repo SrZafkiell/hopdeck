@@ -1,0 +1,59 @@
+# The tests of Hopdeck. The Go tests run with the race detector on Windows and on Linux,
+# by the same command as `task test` on a developer's computer, so CI and the developer
+# cannot drift apart. The summary of each job has the coverage of every package, and the
+# job fails when the total sinks below the floor in tools/gotest.
+#
+# It runs on every pull request and on main after every merge. The jobs run the code of
+# the pull request, so they get nothing but the right to read it.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# One event starts this workflow for each commit of a pull request, so a newer commit can
+# safely stop the run of the one before it.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go tests (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-2025
+          - name: Linux
+            runner: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # On Linux the window framework is built with cgo against GTK 4 and WebKitGTK 6.0.
+      # On Windows it needs neither; the race detector uses the C compiler of the runner.
+      - name: Install the libraries the window is built against
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
+
+      - name: Run the tests
+        run: go run ./tools/gotest

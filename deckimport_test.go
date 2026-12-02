@@ -105,7 +105,7 @@ func TestImportDeckAddsThePreviewedBytes(t *testing.T) {
 	if err := os.WriteFile(path, []byte(swapped), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	emitted := len(f.emitted)
+	emitted := len(f.snapshots())
 
 	file, err := f.service.ImportDeck(preview.Token)
 	if err != nil {
@@ -125,10 +125,10 @@ func TestImportDeckAddsThePreviewedBytes(t *testing.T) {
 	if names := f.folderNames(t); len(names) != 2 || names[0] != "new.hopdeck.yaml" || names[1] != "team.hopdeck.yaml" {
 		t.Fatalf("decks folder: %v", names)
 	}
-	if len(f.emitted) == emitted {
+	if len(f.snapshots()) == emitted {
 		t.Fatal("no snapshot was sent after the import")
 	}
-	latest := f.emitted[len(f.emitted)-1]
+	latest := f.last(t)
 	if len(latest.Decks) != 2 || latest.Decks[0].File != "new.hopdeck.yaml" || len(latest.Decks[0].Tunnels) != 2 {
 		t.Fatalf("snapshot: %+v", latest.Decks)
 	}

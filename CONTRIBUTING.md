@@ -30,6 +30,10 @@ You need:
 - [Task](https://taskfile.dev) and Python 3 with pre-commit
   (`python -m pip install --user pre-commit`).
 - On Windows, the WebView2 runtime, which Windows 11 includes.
+- A C compiler, which the race detector of the tests is built with. On Windows, GCC:
+  `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT`, then a new terminal. On
+  Linux, gcc and the libraries the window is built against: on Debian and Ubuntu,
+  `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and `pkg-config`.
 
 Once per clone:
 
@@ -46,13 +50,19 @@ Day to day:
 |---|---|
 | `task dev` | Opens the app window with live reload |
 | `task lint` | gofmt check, go vet, TypeScript type check, Prettier check |
-| `task test` | Runs the Go tests |
+| `task test` | Runs the Go tests with the race detector and prints their coverage |
 | `task format` | Rewrites the Go and front-end files with gofmt and Prettier |
 | `task build` | Builds one executable in `bin/` |
 | `task versions` | Compares Go, Node and the Wails CLI with the pinned versions |
 
 The git hooks run gofmt, Prettier, gitleaks and a few hygiene checks on every commit.
 Run them on every file with `python -m pre_commit run --all-files`.
+
+`task test` and CI run the same command, `go run ./tools/gotest`, on Windows and on
+Linux. It fails when a test fails, when the race detector finds a race, and when the
+tests run less of the code than the floor in `tools/gotest/main.go`. One of the tests
+holds the rule of the stack decision: no package under `internal/` is built from the
+window framework.
 
 ## Never put real account data anywhere
 

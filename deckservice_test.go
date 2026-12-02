@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/SrZafkiell/hopdeck/internal/deck"
@@ -165,7 +166,35 @@ type fixture struct {
 	service      *DeckService
 	deckPath     string
 	settingsPath string
-	emitted      []Snapshot
+
+	// The service sends snapshots from more than one goroutine: the one that calls it,
+	// and the one that opens a tunnel. The lock keeps what the tests record whole.
+	mu      sync.Mutex
+	emitted []Snapshot
+}
+
+// record keeps a snapshot the service sent.
+func (f *fixture) record(snapshot Snapshot) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.emitted = append(f.emitted, snapshot)
+}
+
+// snapshots returns a copy of what the service sent so far.
+func (f *fixture) snapshots() []Snapshot {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]Snapshot(nil), f.emitted...)
+}
+
+// last returns the newest snapshot the service sent; the test fails when there is none.
+func (f *fixture) last(t *testing.T) Snapshot {
+	t.Helper()
+	all := f.snapshots()
+	if len(all) == 0 {
+		t.Fatal("the service sent no snapshot")
+	}
+	return all[len(all)-1]
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -192,7 +221,7 @@ func newFixture(t *testing.T) *fixture {
 		Settings:     settings.Defaults(),
 		ProfileFiles: awsFiles,
 	})
-	f.service.emit = func(snapshot Snapshot) { f.emitted = append(f.emitted, snapshot) }
+	f.service.emit = f.record
 	f.service.update(deck.ReadFolder(decks))
 	return f
 }
@@ -235,7 +264,7 @@ func TestChooseProfile(t *testing.T) {
 	if err := f.service.ChooseProfile("team.hopdeck.yaml", "example-dev"); err != nil {
 		t.Fatalf("ChooseProfile: %v", err)
 	}
-	last := f.emitted[len(f.emitted)-1]
+	last := f.last(t)
 	if p := last.Decks[0].Tunnels[0].Profile; p == nil || *p != "example-dev" || last.Decks[0].Tunnels[0].Reason != "" {
 		t.Fatalf("the window did not get the choice: %+v", last.Decks[0])
 	}
@@ -331,7 +360,7 @@ func TestChoosePort(t *testing.T) {
 	if err := f.service.ChoosePort("team.hopdeck.yaml", "orders-db", 13307); err != nil {
 		t.Fatalf("ChoosePort: %v", err)
 	}
-	last := f.emitted[len(f.emitted)-1].Decks[0].Tunnels[0]
+	last := f.last(t).Decks[0].Tunnels[0]
 	if last.Name != "orders-db" || last.LocalPort != 13307 || last.DeckPort != 13306 {
 		t.Fatalf("the window did not get the choice: %+v", last)
 	}
