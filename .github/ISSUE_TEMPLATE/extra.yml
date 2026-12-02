@@ -1,0 +1,7 @@
+name: Extra
+description: A form that only this repository has, planted by a negative test.
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: Text
