@@ -71,12 +71,29 @@ tasks:
           SCRIPT: format:check
 
   test:
+    summary: Runs the Go tests with the race detector, then the component tests of the window
+    cmds:
+      - task: test:go
+      - task: test:frontend
+
+  test:go:
     summary: Runs the Go tests with the race detector and prints their coverage
     cmds:
       # The same command CI runs. It needs a C compiler, for the race detector, and makes
-      # a placeholder for the embedded front end when none was built. The front-end tests
-      # arrive with M01-08.
+      # a placeholder for the embedded front end when none was built.
       - go run ./tools/gotest
+
+  test:frontend:
+    summary: Runs the component tests of the window against a mocked Go side
+    deps:
+      - task: common:install:frontend:deps
+      # The tests mock the bindings, but the generated files must exist for the imports
+      # of the window to resolve.
+      - task: common:generate:bindings
+    cmds:
+      - task: common:frontend:run
+        vars:
+          SCRIPT: test
 
   format:
     summary: Formats the Go code and the front end
