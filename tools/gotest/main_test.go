@@ -37,8 +37,16 @@ type call struct {
 // standIn returns a starter that records what it is asked to run, writes the coverage
 // profile go test would write, and returns the error given.
 func standIn(calls *[]call, coverage string, result error) starter {
+	return printing(calls, coverage, "", result)
+}
+
+// printing is standIn that also prints text, as the go command prints its output.
+func printing(calls *[]call, coverage, text string, result error) starter {
 	return func(dir string, env []string, out io.Writer, name string, arguments ...string) error {
 		*calls = append(*calls, call{dir, env, name, arguments})
+		if _, err := io.WriteString(out, text); err != nil {
+			return err
+		}
 		if coverage != "" {
 			if err := os.WriteFile(filepath.Join(dir, profile), []byte(coverage), 0o600); err != nil {
 				return err
@@ -86,21 +94,71 @@ func TestRunFailsWhenTheCoverageIsBelowTheFloor(t *testing.T) {
 	}
 }
 
-func TestRunFailsWhenTheTestsFail(t *testing.T) {
-	// A real exit error: the go command, asked for something it does not know.
+// exitError is a real error of a command that ran and failed: the go command, asked for
+// something it does not know.
+func exitError(t *testing.T) error {
+	t.Helper()
 	failure := exec.Command("go", "no-such-command").Run()
 	var exit *exec.ExitError
 	if !errors.As(failure, &exit) {
 		t.Fatalf("the go command did not fail as expected: %v", failure)
 	}
+	return failure
+}
+
+func TestRunFailsWhenTheTestsFail(t *testing.T) {
 	var calls []call
 	var out bytes.Buffer
-	err := run(nil, repository(t), &out, "", standIn(&calls, sample, failure))
-	if err == nil || !strings.Contains(err.Error(), "the tests failed, or could not be built") {
+	printed := "--- FAIL: TestSomething (0.00s)\nFAIL\nFAIL\texample.com/app\t0.1s\n"
+	err := run(nil, repository(t), &out, "", printing(&calls, sample, printed, exitError(t)))
+	if err == nil || !strings.Contains(err.Error(), "the tests failed, or the code did not build") {
 		t.Fatalf("got the error %v", err)
+	}
+	if strings.Contains(err.Error(), "C compiler") {
+		t.Errorf("a failing test was blamed on the C compiler: %v", err)
+	}
+	if !strings.Contains(out.String(), "--- FAIL: TestSomething") {
+		t.Errorf("the output of the go command was not passed on: %q", out.String())
 	}
 	if strings.Contains(out.String(), "Total") {
 		t.Error("the coverage of a failed run was reported")
+	}
+}
+
+func TestRunNamesTheCompilerWhenItIsMissing(t *testing.T) {
+	for _, printed := range []string{
+		"# runtime/cgo\ncgo: C compiler \"gcc\" not found: exec: \"gcc\": executable file not found in %PATH%\n",
+		"go: -race requires cgo; enable cgo by setting CGO_ENABLED=1\n",
+	} {
+		var calls []call
+		var out bytes.Buffer
+		err := run(nil, repository(t), &out, "", printing(&calls, "", printed, exitError(t)))
+		if err == nil || !strings.Contains(err.Error(), "the race detector needs a C compiler") {
+			t.Errorf("%q: got the error %v", printed, err)
+		}
+	}
+}
+
+func TestTheCompilerIsFoundAcrossWrites(t *testing.T) {
+	var out bytes.Buffer
+	watch := &compilerWatch{out: &out}
+	for _, part := range []string{"cgo: C com", "piler \"gcc\" not found\n"} {
+		if _, err := io.WriteString(watch, part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !watch.missing {
+		t.Error("words cut in two by the writes were not found")
+	}
+	if out.String() != "cgo: C compiler \"gcc\" not found\n" {
+		t.Errorf("the output was changed on its way: %q", out.String())
+	}
+	quiet := &compilerWatch{out: io.Discard}
+	if _, err := io.WriteString(quiet, strings.Repeat("ok  \texample.com/app\n", 100)); err != nil {
+		t.Fatal(err)
+	}
+	if quiet.missing {
+		t.Error("ordinary output was taken for a missing compiler")
 	}
 }
 

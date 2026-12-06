@@ -11,6 +11,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -35,6 +36,33 @@ const (
 // testArguments are the arguments of the go command. The race detector is built with
 // cgo, and atomic is the coverage mode that is safe together with it.
 var testArguments = []string{"test", "-race", "-covermode=atomic", "-coverprofile=" + profile, "./..."}
+
+// compilerMissing are the words the go command prints when the race detector cannot be
+// built because cgo has no C compiler.
+var compilerMissing = [][]byte{[]byte("C compiler"), []byte("requires cgo")}
+
+// A compilerWatch passes on what the go command prints, and remembers whether it said
+// that the C compiler is missing. It keeps the end of each write, so words cut in two
+// by the writes are still found.
+type compilerWatch struct {
+	out     io.Writer
+	tail    []byte
+	missing bool
+}
+
+func (w *compilerWatch) Write(p []byte) (int, error) {
+	seen := append(append([]byte(nil), w.tail...), p...)
+	for _, words := range compilerMissing {
+		if bytes.Contains(seen, words) {
+			w.missing = true
+		}
+	}
+	if keep := 32; len(seen) > keep {
+		seen = seen[len(seen)-keep:]
+	}
+	w.tail = seen
+	return w.out.Write(p)
+}
 
 // A starter runs one command in a folder, with the environment given, and sends what the
 // command prints to out.
@@ -84,11 +112,15 @@ func run(arguments []string, root string, out io.Writer, summaryPath string, sta
 	if err := placeholder(root); err != nil {
 		return fmt.Errorf("the placeholder for %s cannot be written: %w", embedded, err)
 	}
-	if err := start(root, append(os.Environ(), "CGO_ENABLED=1"), out, "go", testArguments...); err != nil {
+	watch := &compilerWatch{out: out}
+	if err := start(root, append(os.Environ(), "CGO_ENABLED=1"), watch, "go", testArguments...); err != nil {
 		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			return errors.New("the tests failed, or could not be built (the race detector needs a C compiler: " +
-				"see \"Development setup\" in CONTRIBUTING.md)")
+		switch {
+		case errors.As(err, &exit) && watch.missing:
+			return errors.New("the tests could not be built: the race detector needs a C compiler " +
+				"(see \"Development setup\" in CONTRIBUTING.md)")
+		case errors.As(err, &exit):
+			return errors.New("the tests failed, or the code did not build: the output above says where")
 		}
 		return fmt.Errorf("go test could not be started: %w", err)
 	}
