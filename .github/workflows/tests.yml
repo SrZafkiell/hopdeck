@@ -3,6 +3,10 @@
 # cannot drift apart. The summary of each job has the coverage of every package, and the
 # job fails when the total sinks below the floor in tools/gotest.
 #
+# The front-end job checks the window against the bindings generated from the Go code
+# of the same commit: the types, the formatting, the component tests with a mocked Go
+# side, and the production build.
+#
 # It runs on every pull request and on main after every merge. The jobs run the code of
 # the pull request, so they get nothing but the right to read it.
 name: Tests
@@ -57,3 +61,67 @@ jobs:
 
       - name: Run the tests
         run: go run ./tools/gotest
+
+  frontend:
+    name: Front-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # No cache: a cache that a pull request can fill could poison a later run. setup-node
+      # turns one on by itself when package.json names npm as its package manager.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # On Linux the Wails CLI is built with cgo against GTK 4 and WebKitGTK 6.0, like the
+      # window framework itself.
+      - name: Install the libraries the Wails CLI is built against
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
+
+      # The window imports the bindings that the Wails CLI generates from the Go code. The
+      # CLI is built from the release of the Wails module that go.mod names, so the two
+      # never differ. The Go code is read as it is built for Windows, the platform the
+      # window ships for first.
+      - name: Generate the bindings
+        run: |
+          set -euo pipefail
+          version="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@${version}"
+          GOOS=windows "$(go env GOPATH)/bin/wails3" generate bindings -clean=true -ts -i
+
+      # The exact versions of package-lock.json, checked against their hashes, and no
+      # install script of any package runs.
+      - name: Install the packages of the window
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+
+      - name: Check the types and the formatting
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm run format:check
+
+      - name: Run the component tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build the window for production
+        working-directory: frontend
+        run: npm run build
