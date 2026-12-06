@@ -71,13 +71,12 @@ tasks:
           SCRIPT: format:check
 
   test:
-    summary: Runs the Go tests (the front-end tests arrive with M01-08)
-    deps:
-      - task: common:build:frontend
-        vars:
-          DEV: "true"
+    summary: Runs the Go tests with the race detector and prints their coverage
     cmds:
-      - go test ./...
+      # The same command CI runs. It needs a C compiler, for the race detector, and makes
+      # a placeholder for the embedded front end when none was built. The front-end tests
+      # arrive with M01-08.
+      - go run ./tools/gotest
 
   format:
     summary: Formats the Go code and the front end
