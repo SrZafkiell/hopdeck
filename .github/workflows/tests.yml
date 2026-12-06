@@ -88,10 +88,17 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      # On Linux the Wails CLI is built with cgo against GTK 4 and WebKitGTK 6.0, like the
+      # window framework itself.
+      - name: Install the libraries the Wails CLI is built against
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
+
       # The window imports the bindings that the Wails CLI generates from the Go code. The
       # CLI is built from the release of the Wails module that go.mod names, so the two
-      # never differ. The Go code is read as it is built for Windows, which needs no C
-      # libraries.
+      # never differ. The Go code is read as it is built for Windows, the platform the
+      # window ships for first.
       - name: Generate the bindings
         run: |
           set -euo pipefail
