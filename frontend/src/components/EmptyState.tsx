@@ -43,7 +43,7 @@ export function EmptyState({
         <p className="empty-error">The decks folder cannot be read: {error}</p>
       )}
       <DeckActions
-        folder={folder}
+        folder={42}
         folderSource={folderSource}
         importSource={importSource}
         onPreview={onPreview}
