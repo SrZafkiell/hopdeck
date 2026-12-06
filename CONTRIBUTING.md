@@ -50,7 +50,7 @@ Day to day:
 |---|---|
 | `task dev` | Opens the app window with live reload |
 | `task lint` | gofmt check, go vet, TypeScript type check, Prettier check |
-| `task test` | Runs the Go tests with the race detector and prints their coverage |
+| `task test` | Runs the Go tests with the race detector and prints their coverage, then the component tests of the window |
 | `task format` | Rewrites the Go and front-end files with gofmt and Prettier |
 | `task build` | Builds one executable in `bin/` |
 | `task versions` | Compares Go, Node and the Wails CLI with the pinned versions |
@@ -63,6 +63,12 @@ Linux. It fails when a test fails, when the race detector finds a race, and when
 tests run less of the code than the floor in `tools/gotest/main.go`. One of the tests
 holds the rule of the stack decision: no package under `internal/` is built from the
 window framework.
+
+The component tests of the window (`task test:frontend`, or `npm test` in `frontend`)
+render it with Vitest and Testing Library against a mocked Go side: they replace the
+generated bindings and the Wails runtime, the two ways the window reaches Go. The
+bindings must have been generated once (`task test:frontend` does it). CI also checks
+the types, the formatting and the production build of the window.
 
 ## Never put real account data anywhere
 
