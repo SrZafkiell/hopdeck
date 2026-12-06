@@ -27,7 +27,7 @@ export function EmptyState({
         <span className="sigil">$</span> <span className="cmd">ls decks</span>
         <span className="cursor" />
       </p>
-      <h2>No deck files yet</h2>
+      <h2>No decks here yet</h2>
       <p>
         Hopdeck opens the tunnels described in a deck file, a small file that
         your administrator gives you. Import it or drop it on this window, and
@@ -43,7 +43,7 @@ export function EmptyState({
         <p className="empty-error">The decks folder cannot be read: {error}</p>
       )}
       <DeckActions
-        folder={42}
+        folder={folder}
         folderSource={folderSource}
         importSource={importSource}
         onPreview={onPreview}
